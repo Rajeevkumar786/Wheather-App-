@@ -8,88 +8,102 @@ const temp = document.getElementById('temp');
 const humidity = document.getElementById('humidity');
 const countryy = document.getElementById('country');
 const locat = document.getElementById('getlocation');
-const cities = document.getElementsByClassName('city');
+const cities = document.getElementsByClassName('city-option');
 const icon = document.getElementById('icon');
-const body = document.querySelector('.weather-app');
+const appBg = document.querySelector('.weather-app');
+
 const fetchData = async (url) => {
-  try {
-    const data = await fetch(url);
-    if (!data.ok) {
-      throw new Error(data.statusText);
-    }
-    return data.json();
-  } catch (error) {
-    console.log(error);
-    throw error;
+  const data = await fetch(url);
+  if (!data.ok) {
+    throw new Error(data.statusText || 'Request failed');
   }
+  return data.json();
 };
 
 const updateWeatherInfo = (result) => {
   const { error, location, current } = result;
   if (error) {
     cityName.innerText = `Error: ${error.message}`;
-    [countryy, dateTime, temp, humidity, condition2, icon].forEach((elem) => {
-      elem.innerText = '';
-    });
-    icon.src = '';
-  } else {
-    const { name, country, localtime } = location;
-    console.log(country);
-    cityName.innerText = name;
-    countryy.innerText = country;
-    dateTime.innerText = localtime;
-    temp.innerText = `${current.temp_c} °C`;
-    humidity.innerText = `${current.humidity} %`;
-    condition2.innerText = current.condition.text;
-    icon.src = current.condition.icon;
+    countryy.innerText = '--';
+    dateTime.innerText = '--';
+    temp.innerText = '--°C';
+    humidity.innerText = '--';
+    condition2.innerText = '--';
+    icon.hidden = true;
+    return;
+  }
 
-    const isDay = current.is_day === 1 ? 'day' : 'night';
-    const codes = [
-      [1000, 10000, 10001, 1100, 11001, 11000, 51190, 60030], // clear
-      [
-        1101, 11011, 11010, 11021, 11020, 1102, 1001, 10010, 10011, 1003, 1150,
-        1153, 1168, 1147, 1135, 1087, 1003, 1006, 1207, 1009,
-      ], // cloudy
-      [
-        1261, 1273, 1276, 1274, 1246, 1243, 1240, 1201, 1204, 1198, 1192, 1195,
-        1189, 1186, 1183, 1180, 1186,
-      ], // rainy
-      [
-        1030, 1066, 1168, 1171, 1210, 1213, 1216, 1219, 1222, 1225, 1237, 1255,
-        1258, 1279, 1282,
-      ], // snowy
-    ];
-    const imageUrls = [
-      `./images/${isDay}/clear.jpg`,
-      `./images/${isDay}/cloudy.jpg`,
-      `./images/${isDay}/rainy.jpg`,
-      `./images/${isDay}/snowy.jpg`,
-    ];
+  const { name, country, localtime } = location;
+  cityName.innerText = name;
+  countryy.innerText = country;
+  dateTime.innerText = localtime;
+  temp.innerText = `${current.temp_c} °C`;
+  humidity.innerText = `${current.humidity} %`;
+  condition2.innerText = current.condition.text;
 
-    for (let i = 0; i < codes.length; i += 1) {
-      if (codes[i].includes(current.condition.code)) {
-        body.style.backgroundImage = `url('${imageUrls[i]}')`;
-        console.log(imageUrls[i]);
-        break;
-      }
+  const iconUrl = current.condition.icon;
+  icon.src = iconUrl.startsWith('//') ? `https:${iconUrl}` : iconUrl;
+  icon.hidden = false;
+
+  const codes = [
+    [1000, 1100], // clear
+    [1003, 1006, 1009, 1030, 1087, 1135, 1147], // cloudy
+    [1063, 1150, 1153, 1180, 1183, 1186, 1189, 1192, 1195, 1198, 1201, 1204, 1240, 1243, 1246, 1273, 1276], // rainy
+    [1066, 1114, 1117, 1168, 1171, 1210, 1213, 1216, 1219, 1222, 1225, 1237, 1255, 1258, 1279, 1282], // snowy
+  ];
+  const imageUrls = [
+    './clear%20(1).jpg',
+    './cloudy%20(2).jpg',
+    './rainy.jpg',
+    './snowy.jpg',
+  ];
+
+  let matched = imageUrls[0];
+  for (let i = 0; i < codes.length; i += 1) {
+    if (codes[i].includes(current.condition.code)) {
+      matched = imageUrls[i];
+      break;
     }
   }
+  appBg.style.backgroundImage = `url('${matched}')`;
 };
-const getData = async (cityName) => {
+
+const getData = async (city) => {
   try {
-    const result = await fetchData(
-      `https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${cityName}&aqi=no`,
+    return await fetchData(
+      `https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${encodeURIComponent(city)}&aqi=no`,
     );
-    return result;
-  } catch (error) {
-    return {
-      error: { message: 'Failed to fetch data. Please try again later.' },
-    };
+  } catch {
+    return { error: { message: 'Could not find weather for that city.' } };
   }
 };
+
 const getlocation = async (lat, long) => fetchData(
   `https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${lat},${long}&aqi=no`,
 );
+
+const searchCity = async () => {
+  const value = input.value.trim();
+  if (!value) {
+    alert('Please type a city name');
+    return;
+  }
+  cityName.innerText = 'Loading...';
+  const result = await getData(value);
+  updateWeatherInfo(result);
+};
+
+btn.addEventListener('click', (e) => {
+  e.preventDefault();
+  searchCity();
+});
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    searchCity();
+  }
+});
 
 const gotlocation = async (position) => {
   try {
@@ -97,41 +111,35 @@ const gotlocation = async (position) => {
       position.coords.latitude,
       position.coords.longitude,
     );
-    console.log(result);
     updateWeatherInfo(result);
-  } catch (error) {
-    cityName.innerText = 'Error fetching weather based on location';
+  } catch {
+    updateWeatherInfo(await getData('London'));
   }
 };
-const failedlocation = () => console.log('failed to locate location');
 
-btn.addEventListener('click', async (e) => {
-  try {
-    if (input.value.length === 0) {
-      alert('Please type a city name');
-    } else {
-      const { value } = input;
-      const result = await getData(value);
-      console.log(result);
-      updateWeatherInfo(result);
-      console.log(result);
-    }
-  } catch (error) {
-    cityName.innerText = 'Error to fetch weather';
+const failedlocation = async () => {
+  updateWeatherInfo(await getData('New Delhi'));
+};
+
+locat.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    failedlocation();
+    return;
   }
-  e.preventDefault();
+  navigator.geolocation.getCurrentPosition(gotlocation, failedlocation);
 });
 
-locat.addEventListener('click', () => navigator.geolocation.getCurrentPosition(gotlocation, failedlocation));
-const citiesArray = [...cities];
-citiesArray.forEach((element) => {
+[...cities].forEach((element) => {
   element.addEventListener('click', async () => {
-    const cityName = element.innerText;
-    const result = await getData(cityName);
+    const result = await getData(element.innerText.trim());
     updateWeatherInfo(result);
   });
 });
 
-window.addEventListener('load', async () => {
-  navigator.geolocation.getCurrentPosition(gotlocation, failedlocation);
+window.addEventListener('load', () => {
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(gotlocation, failedlocation);
+  } else {
+    failedlocation();
+  }
 });
